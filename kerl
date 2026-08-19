@@ -1770,25 +1770,9 @@ do_install() {
                     fi
                 fi
 
-                BEAM_TYPE_SMP=
-                ERL_CHILD_SETUP_TYPE=
-                # Avoid matching artifacts from installations nested below $ERL_TOP.
-                for ERL_BIN_DIR in "$ERL_TOP"/bin/*; do
-                    if [ -f "$ERL_BIN_DIR/beam.${r_type}.smp" ] &&
-                        [ -f "$ERL_BIN_DIR/erl_child_setup.${r_type}" ]; then
-                        BEAM_TYPE_SMP="$ERL_BIN_DIR/beam.${r_type}.smp"
-                        ERL_CHILD_SETUP_TYPE="$ERL_BIN_DIR/erl_child_setup.${r_type}"
-                        break
-                    fi
-                done
-                if [ ! -f "$BEAM_TYPE_SMP" ] || [ ! -f "$ERL_CHILD_SETUP_TYPE" ]; then
-                    exit_install "couldn't find expected '$r_type' VM artifacts in $ERL_TOP."
-                fi
-                if ! cp "$BEAM_TYPE_SMP" "$absdir"/erts-*/bin/; then
-                    exit_install "couldn't install beam.${r_type}.smp in $absdir."
-                fi
-                if ! cp "$ERL_CHILD_SETUP_TYPE" "$absdir"/erts-*/bin/; then
-                    exit_install "couldn't install erl_child_setup.${r_type} in $absdir."
+                if ! cp "$ERL_TOP"/bin/*/"beam.${r_type}.smp" \
+                    "$ERL_TOP"/bin/*/"erl_child_setup.${r_type}" "$absdir"/erts-*/bin/; then
+                    exit_install "couldn't install expected '$r_type' VM artifacts in $absdir."
                 fi
             fi
         else
@@ -1797,9 +1781,6 @@ do_install() {
     done
 
     if [ -n "$KERL_RELEASE_TARGET" ]; then
-        if [ ! -f "$ERL_TOP/bin/cerl" ]; then
-            exit_install "couldn't find cerl in $ERL_TOP/bin."
-        fi
         if ! cp "$ERL_TOP/bin/cerl" "$absdir/bin"; then
             exit_install "couldn't install cerl in $absdir/bin."
         fi
