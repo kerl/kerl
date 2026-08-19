@@ -96,9 +96,30 @@ jobs:
           source $(./kerl path install_"$_KERL_VSN")/activate
           ./kerl status
       - name: Test KERL_RELEASE_TARGET
+        # yamllint disable rule:line-length
+        run: |
+          source $(./kerl path install_"$_KERL_VSN")/activate
+          for r_type in $KERL_RELEASE_TARGET;
+          do
+            printf "Checking %s... " "$r_type"
+            cerl -"$r_type" -noshell -eval '{ok, D} = file:open("build_type", [write]), io:format(D, "~s", [erlang:system_info(build_type)]), halt().'
+            if [ "${r_type}" != "$(cat build_type)" ]; then
+              echo "nok"
+              echo "${r_type} != $(cat build_type)"
+              exit 1;
+            else
+              echo "ok"
+            fi
+          done
+          kerl_deactivate
+      - name: Test lcnt installation
         run: |
           install_dir=$(./kerl path install_"$_KERL_VSN")
-          tests/release_target_test.sh "$install_dir"
+          test -x "$install_dir"/erts-*/bin/beam.lcnt.smp
+          test -x "$install_dir"/erts-*/bin/erl_child_setup.lcnt
+          build_type=$("$install_dir/bin/erl" -emu_type lcnt -noshell \
+            -eval 'io:format("~s", [erlang:system_info(build_type)]), halt().')
+          test "$build_type" = lcnt
       - name: Test emit-activate (sh/bash)
         run: |
           ./kerl emit-activate $_KERL_REL $_KERL_VSN $(./kerl path install_"$_KERL_VSN") > activate-new
@@ -148,10 +169,14 @@ jobs:
           source $(./kerl path build-install_"${_KERL_VSN}")/activate
           erl -s crypto -s init stop
           erl_call
-      - name: Test KERL_RELEASE_TARGET (build+install)
+      - name: Test lcnt installation (build+install)
         run: |
           install_dir=$(./kerl path build-install_"${_KERL_VSN}")
-          tests/release_target_test.sh "$install_dir"
+          test -x "$install_dir"/erts-*/bin/beam.lcnt.smp
+          test -x "$install_dir"/erts-*/bin/erl_child_setup.lcnt
+          build_type=$("$install_dir/bin/erl" -emu_type lcnt -noshell \
+            -eval 'io:format("~s", [erlang:system_info(build_type)]), halt().')
+          test "$build_type" = lcnt
       - name: Check installation status (post- activation)
         run: |
           source $(./kerl path build-install_"${_KERL_VSN}")/activate
