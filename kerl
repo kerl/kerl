@@ -1770,8 +1770,17 @@ do_install() {
                     fi
                 fi
 
-                BEAM_TYPE_SMP=$(\find "$ERL_TOP" -name "beam.${r_type}.smp")
-                ERL_CHILD_SETUP_TYPE=$(\find "$ERL_TOP" -name "erl_child_setup.${r_type}")
+                BEAM_TYPE_SMP=
+                ERL_CHILD_SETUP_TYPE=
+                # Avoid matching artifacts from installations nested below $ERL_TOP.
+                for ERL_BIN_DIR in "$ERL_TOP"/bin/*; do
+                    if [ -f "$ERL_BIN_DIR/beam.${r_type}.smp" ] &&
+                        [ -f "$ERL_BIN_DIR/erl_child_setup.${r_type}" ]; then
+                        BEAM_TYPE_SMP="$ERL_BIN_DIR/beam.${r_type}.smp"
+                        ERL_CHILD_SETUP_TYPE="$ERL_BIN_DIR/erl_child_setup.${r_type}"
+                        break
+                    fi
+                done
                 if [ ! -f "$BEAM_TYPE_SMP" ] || [ ! -f "$ERL_CHILD_SETUP_TYPE" ]; then
                     exit_install "couldn't find expected '$r_type' VM artifacts in $ERL_TOP."
                 fi
