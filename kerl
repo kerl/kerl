@@ -1770,17 +1770,31 @@ do_install() {
                     fi
                 fi
 
-                BEAM_TYPE_SMP=$(\find . -name "beam.${r_type}.smp")
-                ERL_CHILD_SETUP_TYPE=$(\find . -name "erl_child_setup.${r_type}")
-                cp "$BEAM_TYPE_SMP" "$absdir"/erts-*/bin/
-                cp "$ERL_CHILD_SETUP_TYPE" "$absdir"/erts-*/bin/
+                BEAM_TYPE_SMP=$(\find "$ERL_TOP" -name "beam.${r_type}.smp")
+                ERL_CHILD_SETUP_TYPE=$(\find "$ERL_TOP" -name "erl_child_setup.${r_type}")
+                if [ ! -f "$BEAM_TYPE_SMP" ] || [ ! -f "$ERL_CHILD_SETUP_TYPE" ]; then
+                    exit_install "couldn't find expected '$r_type' VM artifacts in $ERL_TOP."
+                fi
+                if ! cp "$BEAM_TYPE_SMP" "$absdir"/erts-*/bin/; then
+                    exit_install "couldn't install beam.${r_type}.smp in $absdir."
+                fi
+                if ! cp "$ERL_CHILD_SETUP_TYPE" "$absdir"/erts-*/bin/; then
+                    exit_install "couldn't install erl_child_setup.${r_type} in $absdir."
+                fi
             fi
         else
             warn "runtime type '$r_type' is invalid!"
         fi
     done
 
-    [ -n "$KERL_RELEASE_TARGET" ] && [ -f bin/cerl ] && cp bin/cerl "$absdir/bin"
+    if [ -n "$KERL_RELEASE_TARGET" ]; then
+        if [ ! -f "$ERL_TOP/bin/cerl" ]; then
+            exit_install "couldn't find cerl in $ERL_TOP/bin."
+        fi
+        if ! cp "$ERL_TOP/bin/cerl" "$absdir/bin"; then
+            exit_install "couldn't install cerl in $absdir/bin."
+        fi
+    fi
 
     if ! list_add installations "$build_name $absdir"; then
         exit_install
