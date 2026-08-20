@@ -1759,20 +1759,13 @@ do_install() {
             if [ "${r_type}" != "opt" ]; then # avoid opt, done above
                 notice "Also installing Erlang/OTP $rel ($build_name) ${r_type} VM in $absdir..."
 
-                if [ "${r_type}" = "debug" ]; then
-                    if ! cd "$ERL_TOP"; then
-                        error "couldn't cd into $ERL_TOP."
-                        exit_install
-                    fi
-                    if ! log_install_cmd "make release ERL_TOP=$ERL_TOP TYPE=$r_type RELEASE_ROOT=$absdir"; then
-                        show_install_logfile "install Erlang/OTP $rel ($build_name) of type '$r_type', in $absdir, failed"
-                        exit_install
-                    fi
+                if ! cd "$ERL_TOP"; then
+                    error "couldn't cd into $ERL_TOP."
+                    exit_install
                 fi
-
-                if ! cp "$ERL_TOP"/bin/*/"beam.${r_type}.smp" \
-                    "$ERL_TOP"/bin/*/"erl_child_setup.${r_type}" "$absdir"/erts-*/bin/; then
-                    exit_install "couldn't install expected '$r_type' VM artifacts in $absdir."
+                if ! log_install_cmd "make release ERL_TOP=$ERL_TOP TYPE=$r_type RELEASE_ROOT=$absdir"; then
+                    show_install_logfile "install Erlang/OTP $rel ($build_name) of type '$r_type', in $absdir, failed"
+                    exit_install
                 fi
             fi
         else
