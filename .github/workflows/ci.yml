@@ -45,7 +45,7 @@ jobs:
             sudo apt-get install -y --no-install-recommends fish
             sudo apt-get install -y --no-install-recommends csh
           fi
-          echo 'KERL_RELEASE_TARGET=debug opt' >> $GITHUB_ENV
+          echo 'KERL_RELEASE_TARGET=lcnt debug opt' >> $GITHUB_ENV
       - name: Git checkout
         uses: actions/checkout@v4.2.2
       - name: Update OTP releases
@@ -112,6 +112,14 @@ jobs:
             fi
           done
           kerl_deactivate
+      - name: Test lcnt installation
+        run: |
+          install_dir=$(./kerl path install_"$_KERL_VSN")
+          test -x "$install_dir"/erts-*/bin/beam.lcnt.smp
+          test -x "$install_dir"/erts-*/bin/erl_child_setup.lcnt
+          build_type=$("$install_dir/bin/erl" -emu_type lcnt -noshell \
+            -eval 'io:format("~s", [erlang:system_info(build_type)]), halt().')
+          test "$build_type" = lcnt
       - name: Test emit-activate (sh/bash)
         run: |
           ./kerl emit-activate $_KERL_REL $_KERL_VSN $(./kerl path install_"$_KERL_VSN") > activate-new
@@ -161,6 +169,14 @@ jobs:
           source $(./kerl path build-install_"${_KERL_VSN}")/activate
           erl -s crypto -s init stop
           erl_call
+      - name: Test lcnt installation (build+install)
+        run: |
+          install_dir=$(./kerl path build-install_"${_KERL_VSN}")
+          test -x "$install_dir"/erts-*/bin/beam.lcnt.smp
+          test -x "$install_dir"/erts-*/bin/erl_child_setup.lcnt
+          build_type=$("$install_dir/bin/erl" -emu_type lcnt -noshell \
+            -eval 'io:format("~s", [erlang:system_info(build_type)]), halt().')
+          test "$build_type" = lcnt
       - name: Check installation status (post- activation)
         run: |
           source $(./kerl path build-install_"${_KERL_VSN}")/activate

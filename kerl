@@ -1759,28 +1759,25 @@ do_install() {
             if [ "${r_type}" != "opt" ]; then # avoid opt, done above
                 notice "Also installing Erlang/OTP $rel ($build_name) ${r_type} VM in $absdir..."
 
-                if [ "${r_type}" = "debug" ]; then
-                    if ! cd "$ERL_TOP"; then
-                        error "couldn't cd into $ERL_TOP."
-                        exit_install
-                    fi
-                    if ! log_install_cmd "make release ERL_TOP=$ERL_TOP TYPE=$r_type RELEASE_ROOT=$absdir"; then
-                        show_install_logfile "install Erlang/OTP $rel ($build_name) of type '$r_type', in $absdir, failed"
-                        exit_install
-                    fi
+                if ! cd "$ERL_TOP"; then
+                    error "couldn't cd into $ERL_TOP."
+                    exit_install
                 fi
-
-                BEAM_TYPE_SMP=$(\find . -name "beam.${r_type}.smp")
-                ERL_CHILD_SETUP_TYPE=$(\find . -name "erl_child_setup.${r_type}")
-                cp "$BEAM_TYPE_SMP" "$absdir"/erts-*/bin/
-                cp "$ERL_CHILD_SETUP_TYPE" "$absdir"/erts-*/bin/
+                if ! log_install_cmd "make release ERL_TOP=$ERL_TOP TYPE=$r_type RELEASE_ROOT=$absdir"; then
+                    show_install_logfile "install Erlang/OTP $rel ($build_name) of type '$r_type', in $absdir, failed"
+                    exit_install
+                fi
             fi
         else
             warn "runtime type '$r_type' is invalid!"
         fi
     done
 
-    [ -n "$KERL_RELEASE_TARGET" ] && [ -f bin/cerl ] && cp bin/cerl "$absdir/bin"
+    if [ -n "$KERL_RELEASE_TARGET" ]; then
+        if ! cp "$ERL_TOP/bin/cerl" "$absdir/bin"; then
+            exit_install "couldn't install cerl in $absdir/bin."
+        fi
+    fi
 
     if ! list_add installations "$build_name $absdir"; then
         exit_install
