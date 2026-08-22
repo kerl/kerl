@@ -425,35 +425,69 @@ get_git_releases() {
                 -e 't loop2' \
                 \
                 -e '# Repeatedly replace space-release candidate infixes, within' \
-                -e '# each version prefix, with a leading zero followed by' \
-                -e '# the candidate number.' \
-                -e '# - "16 1 01 RC1 :OTP_R16B01_RC1"  =>  "16 1 01 0 1 :OTP_R16B01_RC1"' \
-                -e '# -      "19 0 rc1 :OTP-19.0-rc1"  =>  "19 0 0 1 :OTP-19.0-rc1"' \
-                -e '# -      "19 0 rc2 :OTP-19.0-rc2"  =>  "19 0 0 2 :OTP-19.0-rc2"' \
+                -e '# each version prefix, with an internal sentinel followed by' \
+                -e '# the candidate number. The sentinel lets the sort key place' \
+                -e '# release candidates before the corresponding final release.' \
+                -e '# - "16 1 01 RC1 :OTP_R16B01_RC1"  =>  "16 1 01 ~RC~ 1 :OTP_R16B01_RC1"' \
+                -e '# -      "19 0 rc1 :OTP-19.0-rc1"  =>  "19 0 ~RC~ 1 :OTP-19.0-rc1"' \
+                -e '# -      "19 0 rc2 :OTP-19.0-rc2"  =>  "19 0 ~RC~ 2 :OTP-19.0-rc2"' \
                 -e ':loop3' \
-                -e 's/^([^:]* )(rc|RC)([0-9]+)(( [^:]*)?) :/\10 \3\4 :/' \
+                -e 's/^([^:]* )(rc|RC)([0-9]+)(( [^:]*)?) :/\1~RC~ \3\4 :/' \
                 -e 't loop3' \
                 \
                 -e '# Repeatedly prefix single digits, within each version prefix,' \
                 -e '# with leading zeroes.' \
-                -e '#  - "16 1 01 0 1 :OTP_R16B01_RC1"  =>  "16 01 01 00 01 :OTP_R16B01_RC1"' \
+                -e '#  - "16 1 01 ~RC~ 1 :OTP_R16B01_RC1"  =>  "16 01 01 ~RC~ 01 :OTP_R16B01_RC1"' \
                 -e '#  -     "16 1 03 :OTP_R16B03"      =>  "16 01 03 :OTP_R16B03"' \
                 -e '#  -        "17 0 :OTP-17.0"        =>  "17 00 :OTP-17.0"' \
                 -e '#  -      "17 3 1 :OTP-17.3.1"      =>  "17 03 01 :OTP-17.3.1"' \
-                -e '#  -    "19 0 0 1 :OTP-19.0-rc1"    =>  "19 00 00 01 :OTP-19.0-rc.1"' \
-                -e '#  -    "19 0 0 2 :OTP-19.0-rc2"    =>  "19 00 00 02 :OTP-19.0-rc.2"' \
+                -e '#  - "19 0 ~RC~ 1 :OTP-19.0-rc1"    =>  "19 00 ~RC~ 01 :OTP-19.0-rc.1"' \
+                -e '#  - "19 0 ~RC~ 2 :OTP-19.0-rc2"    =>  "19 00 ~RC~ 02 :OTP-19.0-rc.2"' \
                 -e ':loop4' \
                 -e 's/^([^:]*[^0-9:])([0-9])(([^0-9][^:]*)?) :/\10\2\3 :/' \
-                -e 't loop4' \
-                \
-                -e '# Suffix each version prefix with 00 as to not compare ':' with a number.' \
-                -e '#  - "16 01 01 00 01 :OTP_R16B01_RC1"  =>  "16 01 01 00 01 00 :OTP_R16B01_RC1"' \
-                -e '#  -       "16 01 03 :OTP_R16B03"      =>  "16 01 03 00 :OTP_R16B03"' \
-                -e '#  -          "17 00 :OTP-17.0""       =>  "17 00 00 :OTP-17.0"' \
-                -e '#  -       "17 03 01 :OTP-17.3.1"      =>  "17 03 01 00 :OTP-17.3.1"' \
-                -e '#  -    "19 00 00 01 :OTP-19.0-rc.1"   =>  "19 00 00 01 00 :OTP-19.0-rc.1"' \
-                -e '#  -    "19 00 00 02 :OTP-19.0-rc.2"   =>  "19 00 00 02 00 :OTP-19.0-rc.2"' \
-                -e 's/^([^:]+) :/\1 00 :/' |
+                -e 't loop4' |
+            # Encode the relationship between adjacent components explicitly.
+            # At a common version prefix, the marker ordering is:
+            #
+            #   0 = release candidate follows
+            #   1 = end of version
+            #   2 = ordinary component follows
+            #
+            # Therefore RC < release < longer release, including when the
+            # longer release continues with a real zero component:
+            #
+            #   19.0-rc1  < 19.0 < 19.0.1
+            #   28.5             < 28.5.0.1
+            #
+            # Examples after the sed normalization above:
+            #
+            #   "28 05 :OTP-28.5"
+            #       => "28 2 05 1 :OTP-28.5"
+            #   "28 05 00 01 :OTP-28.5.0.1"
+            #       => "28 2 05 2 00 2 01 1 :OTP-28.5.0.1"
+            #   "19 00 ~RC~ 01 :OTP-19.0-rc1"
+            #       => "19 2 00 0 01 1 :OTP-19.0-rc1"
+            awk '
+                {
+                    marker = index($0, " :")
+                    prefix = substr($0, 1, marker - 1)
+                    suffix = substr($0, marker + 1)
+                    count = split(prefix, component, " ")
+                    sort_key = component[1]
+                    for (i = 2; i <= count; i++) {
+                        if (component[i] == "~RC~") {
+                            sort_key = sort_key " 0"
+                            if (i < count) {
+                                i++
+                                sort_key = sort_key " " component[i]
+                            }
+                        } else {
+                            sort_key = sort_key " 2 " component[i]
+                        }
+                    }
+                    print sort_key " 1 " suffix
+                }
+            ' |
             LC_ALL=C sort -n |
             cut -d':' -f2- |
             tee "$1" >/dev/null 2>&1; then
