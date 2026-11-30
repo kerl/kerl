@@ -1048,7 +1048,7 @@ fail_do_build() {
     fi
 
     if [ -n "$3" ]; then
-        list_remove builds "$3 $2"
+        list_remove builds "$3,$2"
     fi
 
     restore_logfile "$tmp"
@@ -2193,12 +2193,33 @@ list_add() {
 }
 
 list_remove() {
-    if [ -f "$KERL_BASE_DIR/otp_$1" ]; then
-        if ! sed "$SED_OPT" -i -e "/^.*$2$/d" "$KERL_BASE_DIR/otp_$1" 2>/dev/null; then
-            error "file $KERL_BASE_DIR/otp_$1 does not appear writable."
-            return 1
-        fi
+    file="$KERL_BASE_DIR/otp_$1"
+    key=$2
+
+    [ -f "$file" ] || return 0
+
+    tmp="${file}.tmp.$$"
+
+    # Keep every line that does not end with $key.
+    # The quoted "$key" in the case pattern is matched literally.
+    if ! while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+        *"$key") ;;
+        *) printf '%s\n' "$line" ;;
+        esac
+    done <"$file" >"$tmp"; then
+        rm -f "$tmp"
+        error "could not read $file."
+        return 1
     fi
+
+    if ! cat "$tmp" >"$file"; then
+        rm -f "$tmp"
+        error "file $file does not appear to be writable."
+        return 1
+    fi
+
+    rm -f "$tmp"
 }
 
 get_active_path() {
